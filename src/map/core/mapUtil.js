@@ -1,10 +1,35 @@
 import { parse, stringify } from 'wellknown';
 import turfCircle from '@turf/circle';
+import gcoord from 'gcoord';
+import { map } from './MapView';
+
+const coordinateSystem = (id) => {
+  switch (id) {
+    case 'gcj02':
+      return gcoord.GCJ02;
+    default:
+      return gcoord.WGS84;
+  }
+};
+
+export const toMapCoordinates = (longitude, latitude) =>
+  map.coordinateSystem
+    ? gcoord.transform([longitude, latitude], gcoord.WGS84, coordinateSystem(map.coordinateSystem))
+    : [longitude, latitude];
+
+export const fromMapCoordinates = (longitude, latitude) =>
+  map.coordinateSystem
+    ? gcoord.transform([longitude, latitude], coordinateSystem(map.coordinateSystem), gcoord.WGS84)
+    : [longitude, latitude];
+
+const transformGeometry = (geometry, from, to) =>
+  gcoord.transform(structuredClone(geometry), from, to);
 
 export const loadImage = (url) =>
-  new Promise((imageLoaded) => {
+  new Promise((imageLoaded, reject) => {
     const image = new Image();
     image.onload = () => imageLoaded(image);
+    image.onerror = reject;
     image.src = url;
   });
 
@@ -31,20 +56,25 @@ const canvasTintImage = (image, color) => {
 
 export const prepareIcon = (background, icon, color) => {
   const canvas = document.createElement('canvas');
-  canvas.width = background.width * devicePixelRatio;
-  canvas.height = background.height * devicePixelRatio;
-  canvas.style.width = `${background.width}px`;
-  canvas.style.height = `${background.height}px`;
+  const width = background?.width ?? 48;
+  const height = background?.height ?? 48;
+  canvas.width = width * devicePixelRatio;
+  canvas.height = height * devicePixelRatio;
+  canvas.style.width = `${width}px`;
+  canvas.style.height = `${height}px`;
 
   const context = canvas.getContext('2d');
-  context.drawImage(background, 0, 0, canvas.width, canvas.height);
+  if (background) {
+    context.drawImage(background, 0, 0, canvas.width, canvas.height);
+  }
 
   if (icon) {
-    const iconRatio = 0.5;
-    const imageWidth = canvas.width * iconRatio;
-    const imageHeight = canvas.height * iconRatio;
+    const iconRatio = background ? 0.5 : 1;
+    const scale = Math.min(canvas.width / icon.width, canvas.height / icon.height) * iconRatio;
+    const imageWidth = icon.width * scale;
+    const imageHeight = icon.height * scale;
     context.drawImage(
-      canvasTintImage(icon, color),
+      color ? canvasTintImage(icon, color) : icon,
       (canvas.width - imageWidth) / 2,
       (canvas.height - imageHeight) / 2,
       imageWidth,
@@ -80,13 +110,16 @@ export const geofenceToFeature = (theme, item) => {
       .split(/ +/);
     const options = { steps: 32, units: 'meters' };
     const polygon = turfCircle(
-      [Number(coordinates[1]), Number(coordinates[0])],
+      toMapCoordinates(Number(coordinates[1]), Number(coordinates[0])),
       Number(coordinates[2]),
       options,
     );
     geometry = polygon.geometry;
   } else {
     geometry = reverseCoordinates(parse(item.area));
+    if (map.coordinateSystem) {
+      geometry = transformGeometry(geometry, gcoord.WGS84, coordinateSystem(map.coordinateSystem));
+    }
   }
   return {
     id: item.id,
@@ -101,12 +134,20 @@ export const geofenceToFeature = (theme, item) => {
   };
 };
 
-export const geometryToArea = (geometry) => stringify(reverseCoordinates(geometry));
+export const geometryToArea = (geometry) => {
+  const normalized = map.coordinateSystem
+    ? transformGeometry(geometry, coordinateSystem(map.coordinateSystem), gcoord.WGS84)
+    : geometry;
+  return stringify(reverseCoordinates(normalized));
+};
 
 export const findFonts = (map) => {
-  const { glyphs } = map.getStyle();
+  const glyphs = map.getStyle()?.glyphs ?? '';
   if (glyphs.startsWith('https://tiles.openfreemap.org')) {
     return ['Noto Sans Regular'];
+  }
+  if (glyphs.startsWith('https://api.os.uk')) {
+    return ['Source Sans Pro Regular'];
   }
   return ['Open Sans Regular', 'Arial Unicode MS Regular'];
 };

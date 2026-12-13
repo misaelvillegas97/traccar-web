@@ -6,7 +6,22 @@ export default (t) =>
       speedLimit: {
         name: t('attributeSpeedLimit'),
         type: 'number',
-        subtype: 'speed',
+        dataType: 'speed',
+      },
+      proximityEnterDistance: {
+        name: t('attributeProximityEnterDistance'),
+        type: 'number',
+        dataType: 'distance',
+      },
+      proximityExitDistance: {
+        name: t('attributeProximityExitDistance'),
+        type: 'number',
+        dataType: 'distance',
+      },
+      unaccompaniedDistance: {
+        name: t('attributeUnaccompaniedDistance'),
+        type: 'number',
+        dataType: 'distance',
       },
       fuelDropThreshold: {
         name: t('attributeFuelDropThreshold'),
@@ -31,6 +46,10 @@ export default (t) =>
       notificationTokens: {
         name: t('attributeNotificationTokens'),
         type: 'string',
+      },
+      'filter.calendar': {
+        name: t('attributeFilterCalendar'),
+        type: 'boolean',
       },
       'filter.invalid': {
         name: t('attributeFilterInvalid'),
@@ -92,12 +111,12 @@ export default (t) =>
         name: t('attributeFilterSkipLimit'),
         type: 'number',
       },
-      'filter.skipAttributes.enable': {
-        name: t('attributeFilterSkipAttributesEnable'),
-        type: 'boolean',
-      },
       'filter.skipAttributes': {
         name: t('attributeFilterSkipAttributes'),
+        type: 'string',
+      },
+      'time.override': {
+        name: t('attributeTimeOverride'),
         type: 'string',
       },
     }),
